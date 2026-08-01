@@ -18,7 +18,7 @@ section {
 
 # ros2_cuda_ipc と upstream native buffer
 
-### 個人実装から ROS 2 upstream への関わり方を考える
+## 個人実装から ROS 2 upstream への関わり方を考える
 
 <br>
 
@@ -117,3 +117,5 @@ ROS Japan Dev会議 · 筑波大学
   - 現時点では CUDA backend と Tensor / PyTorch 関連の実装が中心
 - [`rosidl_buffer_backends_tutorials`](https://github.com/ros2/rosidl_buffer_backends_tutorials)
   - `rosidl::Buffer` と backend の利用例・tutorial
+- [ros2_cuda_ipc と upstream native buffer](https://github.com/dskkato/ros2-native-buffer-discussion)
+  - 今日の資料置き場
