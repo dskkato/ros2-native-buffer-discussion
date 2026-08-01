@@ -1,0 +1,11 @@
+# Local/editor files
+.DS_Store
+*.swp
+*.swo
+
+# Node.js / Marp local installation
+node_modules/
+
+# Optional presentation exports
+dist/*.pdf
+dist/*.pptx
