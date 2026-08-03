@@ -108,7 +108,6 @@ ROS Japan Dev会議 · 筑波大学
 # 参考資料
 
 - [`ros2_cuda_ipc`](https://github.com/dskkato/ros2_cuda_ipc)
-  - 今回の個人実装
 - [Accelerated Memory Transport Working Group](https://discourse.openrobotics.org/t/accelerated-memory-transport-working-group-announcement/52357)
 - [`rosidl`](https://github.com/ros2/rosidl)
   - `rosidl::Buffer` と backend interface の定義場所
@@ -118,4 +117,3 @@ ROS Japan Dev会議 · 筑波大学
 - [`rosidl_buffer_backends_tutorials`](https://github.com/ros2/rosidl_buffer_backends_tutorials)
   - `rosidl::Buffer` と backend の利用例・tutorial
 - [ros2_cuda_ipc と upstream native buffer](https://github.com/dskkato/ros2-native-buffer-discussion)
-  - 今日の資料置き場
