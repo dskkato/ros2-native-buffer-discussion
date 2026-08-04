@@ -15,6 +15,22 @@ style: |
   p, li { font-size: 25px; line-height: 1.45; }
   strong { color: #ffd166; }
   code { color: #9ef7ff; background: rgba(255,255,255,.08); border-radius: 6px; padding: 0 6px; }
+  pre { background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 18px 20px; }
+  pre code { color: #e5e7eb; background: transparent; padding: 0; }
+  pre code .hljs-keyword,
+  pre code .hljs-selector-tag,
+  pre code .hljs-literal,
+  pre code .hljs-type { color: #ff6b9d; }
+  pre code .hljs-title,
+  pre code .hljs-title.class_,
+  pre code .hljs-title.function_,
+  pre code .hljs-built_in { color: #4dd0e1; }
+  pre code .hljs-string,
+  pre code .hljs-regexp { color: #a7f3d0; }
+  pre code .hljs-comment { color: #7ee787; }
+  pre code .hljs-variable,
+  pre code .hljs-variable.language_ { color: #f8fafc; }
+  .project { color: #9ef7ff; font-weight: 700; }
   .hero { font-size: 31px; color: #dbeafe; }
   .big { font-size: 43px; font-weight: 800; }
   .muted { color: #aab3cf; }
@@ -27,10 +43,10 @@ style: |
   .url { font-size: 30px; color: #9ef7ff; }
 ---
 
-# ROS 2でGPUデータを<br>**プロセス間ゼロコピー**する
+# ROS 2のGPUデータを<br>**コピーせずにつなぐ**
 
 <div class="hero">
-`ros2_cuda_ipc` — CUDA VMM-FD + ROS 2 message + stream-safe lifetime
+<span class="project">ros2_cuda_ipc</span> — ROS 2でGPU dataflowをつなぐ
 </div>
 
 <div class="foot">ROSCon JP LT / 3 min / github.com/dskkato/ros2_cuda_ipc</div>
@@ -41,45 +57,63 @@ style: |
 
 ---
 
-## なぜ作ったか
+## 前処理とDNN推論を分けたい
 
-<div class="grid">
+<div class="flow">
+
+Camera / LiDAR → 前処理 → <span class="accent">DNN推論</span>
+
+<span class="muted">色変換・歪み補正　　　　　　　 TensorRT / PyTorch</span>
+
+</div>
+
 <div class="card">
 
-### GPU pipelineの現実
+### つまずく場所
 
-Camera / LiDAR / NN / encode / preview が<br>**別プロセス**で動く
+<div class="flow">
 
-でもGPU bufferを渡すたびに…
-
-</div>
-<div class="card">
-
-### つらいところ
-
-- CPU copyしたくない
-- serializeしたくない
-- fan-outしたい
-- stream同期を壊したくない
-- 参照中に再利用されたくない
+composable nodeに詰める → **giant process**<br>
+プロセスを分ける → **CPU copy**
 
 </div>
+
 </div>
 
-<p class="big">欲しいのは「速い共有」ではなく<br><span class="accent">安全に読めるGPUデータフロー</span></p>
+<p class="big">pipelineの境界で、<br><span class="accent">GPUデータを止めたくない</span></p>
 
 <!--
-話すこと: GPUメモリを共有するだけならCUDAには機能があります。でもROS 2の実システムで必要なのは、複数consumerへのfan-out、producer/consumer streamの同期、publisher側block再利用の安全性です。
+話すこと: CameraやLiDARの前処理と、TensorRT / PyTorchでのDNN推論を別プロセスに分けたい。でもcomposable nodeに詰めるとgiant processになり、分けるとCPU copyが必要になります。
 -->
 
 ---
 
-## 今のAPI: かなり普通に使える
+## やりたいこと: 無駄をなくし、安全に渡す
+
+<div class="flow">
+
+GPU上のまま渡す　→　複数consumerへ配る
+
+<span class="accent">stream同期とbufferの寿命も安全に管理する</span>
+
+</div>
+
+<p class="big">速い共有ではなく、<br><span class="accent">安全なGPU dataflow</span></p>
+
+<!--
+話すこと: 目標は共有を速く見せることではなく、不要なコピーをなくし、fan-out、stream同期、bufferの寿命まで安全に扱えるROS 2のデータフローです。
+-->
+
+---
+
+## 安全性を保ち、書く量を減らす
+
+Publisher / Subscriberのコードは、これだけ。
 
 <div class="grid">
 <div>
 
-### Publisher
+### Publisher (C++)
 
 ```cpp
 GpuBufferManager manager(cfg);
@@ -95,7 +129,7 @@ publisher->publish(msg);
 </div>
 <div>
 
-### Subscriber
+### Subscriber (C++)
 
 ```cpp
 ImageReader reader;
@@ -117,32 +151,27 @@ consume(image->read.data<uint8_t>(), stream);
 
 ---
 
-## 中身: 速さより先に寿命を設計した
+## PythonからGPUデータを受け取れる
+
+<div class="grid">
+<div>
 
 <div class="flow">
 
-**Publisher**  
-`GpuBufferManager` → `PublishBlock` → `BufferCore`
-
-**Subscriber**  
-`BufferMapper` → `ReadHandle` → `ImageReadHandle / PointCloud2ReadHandle`
-
-**Python / DLPack**  
-`ImageMapper` → `DLPackImage` → `__dlpack__(consumer stream)` → Torch / CuPy
+C++ publisher　→　Python consumer
 
 </div>
-
-<div class="grid">
-<div class="card">
-
-### Safety
-`uid` + shared metadata refcount<br>でstale readを防ぐ
-
 </div>
 <div class="card">
 
-### Synchronization
-producer ready eventを<br>consumer streamへwait
+### Pythonでconsume
+
+```python
+image = reader.read(msg, stream)
+tensor = torch.from_dlpack(image)
+```
+
+Torch / CuPyへDLPackで接続できます。
 
 </div>
 </div>
