@@ -258,6 +258,13 @@ pre code .hljs-variable.language_ { color: #f8fafc; }
 <p>GPU上のまま渡す　→　複数consumerへ配る</p>
 <p><span class="accent">stream同期とbufferの寿命も安全に管理する</span></p>
 </div>
+<div class="card">
+<ul>
+<li>CUDA VMM-FDでGPUメモリを共有</li>
+<li>CUDA eventでstreamを同期</li>
+<li>shared metadataで寿命を管理</li>
+</ul>
+</div>
 <p class="big">速い共有ではなく、<br /><span class="accent">安全なGPU dataflow</span></p>
 </section>
 </foreignObject></svg><svg data-marpit-svg="" viewBox="0 0 1280 720"><foreignObject width="1280" height="720"><section id="4" data-paginate="true" data-theme="default" data-style="section {
@@ -342,10 +349,12 @@ pre code .hljs-variable.language_ { color: #f8fafc; }
 <h3 id="publisher-c">Publisher (C++)</h3>
 <pre is="marp-pre" data-auto-scaling="downscale-only"><code class="language-cpp"><span class="hljs-function">GpuBufferManager <span class="hljs-title">manager</span><span class="hljs-params">(cfg)</span></span>;
 <span class="hljs-keyword">auto</span> block = manager.<span class="hljs-built_in">acquire_for_publish</span>();
+<span class="hljs-keyword">if</span> (!block) <span class="hljs-keyword">return</span>;
 
 <span class="hljs-built_in">launch_kernel</span>(block-&gt;<span class="hljs-built_in">device_ptr</span>(), stream);
 
 <span class="hljs-keyword">auto</span> desc = block-&gt;<span class="hljs-built_in">prepare_publish</span>(stream);
+<span class="hljs-keyword">if</span> (!desc) <span class="hljs-keyword">return</span>;
 msg.core = *desc;
 publisher-&gt;<span class="hljs-built_in">publish</span>(msg);
 </code></pre>
@@ -447,10 +456,11 @@ pre code .hljs-variable.language_ { color: #f8fafc; }
 </div>
 <div class="card">
 <h3 id="python%E3%81%A7consume">Pythonでconsume</h3>
-<pre is="marp-pre" data-auto-scaling="downscale-only"><code class="language-python">image = reader.read(msg, stream)
+<pre is="marp-pre" data-auto-scaling="downscale-only"><code class="language-python">image = ImageMapper().<span class="hljs-built_in">map</span>(msg)
 tensor = torch.from_dlpack(image)
 </code></pre>
-<p>Torch / CuPyへDLPackで接続できます。</p>
+<p>Torch / CuPyが指定したstreamへ<br />
+<code>__dlpack__()</code>時にlate bind。</p>
 </div>
 </div>
 </section>

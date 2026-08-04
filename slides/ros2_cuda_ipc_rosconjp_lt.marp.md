@@ -98,6 +98,14 @@ GPU上のまま渡す　→　複数consumerへ配る
 
 </div>
 
+<div class="card">
+<ul>
+<li>CUDA VMM-FDでGPUメモリを共有</li>
+<li>CUDA eventでstreamを同期</li>
+<li>shared metadataで寿命を管理</li>
+</ul>
+</div>
+
 <p class="big">速い共有ではなく、<br><span class="accent">安全なGPU dataflow</span></p>
 
 <!--
@@ -118,10 +126,12 @@ Publisher / Subscriberのコードは、これだけ。
 ```cpp
 GpuBufferManager manager(cfg);
 auto block = manager.acquire_for_publish();
+if (!block) return;
 
 launch_kernel(block->device_ptr(), stream);
 
 auto desc = block->prepare_publish(stream);
+if (!desc) return;
 msg.core = *desc;
 publisher->publish(msg);
 ```
@@ -167,11 +177,12 @@ C++ publisher　→　Python consumer
 ### Pythonでconsume
 
 ```python
-image = reader.read(msg, stream)
+image = ImageMapper().map(msg)
 tensor = torch.from_dlpack(image)
 ```
 
-Torch / CuPyへDLPackで接続できます。
+Torch / CuPyが指定したstreamへ  
+`__dlpack__()`時にlate bind。
 
 </div>
 </div>
